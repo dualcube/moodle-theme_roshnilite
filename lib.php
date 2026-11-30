@@ -225,8 +225,11 @@ function theme_roshnilite_get_font_css($theme) {
 /**
  * Serves any files associated with the theme settings.
  *
- * @param stdClass $course
- * @param stdClass $cm
+ * Theme setting files belong to the site itself: the system context, with no
+ * course or course module. A request tied to either is refused.
+ *
+ * @param stdClass|null $course The course the file belongs to; null for theme files.
+ * @param stdClass|null $cm The course module the file belongs to; null for theme files.
  * @param context $context
  * @param string $filearea
  * @param array $args
@@ -235,7 +238,7 @@ function theme_roshnilite_get_font_css($theme) {
  * @return bool
  */
 function theme_roshnilite_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options = []) {
-    if ($context->contextlevel != CONTEXT_SYSTEM) {
+    if ($context->contextlevel != CONTEXT_SYSTEM || $course !== null || $cm !== null) {
         send_file_not_found();
     }
 
