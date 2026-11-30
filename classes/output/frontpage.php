@@ -119,10 +119,10 @@ class frontpage implements renderable, templatable {
             'teachers' => $this->export_teachers($catalogue),
             'stats' => $this->export_stats(),
             'cta' => $this->export_cta(),
-            'slider' => $this->export_slider($output),
-            'about' => $this->export_about($output),
+            'slider' => $this->export_slider(),
+            'about' => $this->export_about(),
             'catalogue' => $catalogue,
-            'faculty' => $this->export_faculty($output),
+            'faculty' => $this->export_faculty(),
             'steps' => $this->export_steps(),
             'events' => $events,
             'testimonials' => $this->export_testimonials(),
@@ -157,7 +157,7 @@ class frontpage implements renderable, templatable {
             }
         }
         $rows = array_slice($rows, 0, self::PREVIEW_COURSES);
-        foreach ($rows as $index => $row) {
+        foreach (array_keys($rows) as $index) {
             $rows[$index]['highlight'] = $index === 1;
         }
         return $rows;
@@ -352,10 +352,9 @@ class frontpage implements renderable, templatable {
     /**
      * The hero slider.
      *
-     * @param renderer_base $output
      * @return array|null
      */
-    protected function export_slider(renderer_base $output): ?array {
+    protected function export_slider(): ?array {
         $count = (int) $this->setting('slidercount');
         if ($count < 1) {
             return null;
@@ -386,10 +385,9 @@ class frontpage implements renderable, templatable {
     /**
      * The "about the site" feature items.
      *
-     * @param renderer_base $output
      * @return array
      */
-    protected function export_about(renderer_base $output): array {
+    protected function export_about(): array {
         global $USER;
 
         $defaulturls = [
@@ -728,10 +726,9 @@ class frontpage implements renderable, templatable {
     /**
      * The faculty section.
      *
-     * @param renderer_base $output
      * @return array|null
      */
-    protected function export_faculty(renderer_base $output): ?array {
+    protected function export_faculty(): ?array {
         $count = (int) $this->setting('facultycount');
         if ($count < 1) {
             return null;
