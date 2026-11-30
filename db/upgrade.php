@@ -1,4 +1,3 @@
-
 <?php
 // This file is part of Moodle - http://moodle.org/
 //
@@ -30,12 +29,12 @@
  * @return bool
  */
 function xmldb_theme_roshnilite_upgrade($oldversion) {
-    if ($oldversion < 2026112800) {
+    if ($oldversion < 2026113000) {
         // Update placeholder homepage content and clear sample contact details.
         theme_roshnilite_replace_placeholder_copy();
         theme_roshnilite_clear_sample_contacts();
 
-        upgrade_plugin_savepoint(true, 2026112800, 'theme', 'roshnilite');
+        upgrade_plugin_savepoint(true, 2026113000, 'theme', 'roshnilite');
     }
 
     return true;
