@@ -30,8 +30,10 @@ build. Parent theme: Boost.
 - **The site home is the theme's own page**: `layout/frontpage.php` renders
   `templates/frontpage.mustache`, which wraps the theme's sections in Boost's
   `head`, `navbar` and `footer` partials.
-- **Data in PHP, markup in Mustache.** `classes/output/frontpage.php` exports a
-  plain array for the template; no HTML is built in PHP. Each section is
+- **Data in PHP, markup in Mustache.** Small classes in
+  `classes/output/frontpage/` export plain arrays, one class per group of
+  sections, and `classes/output/frontpage.php` puts them together for the
+  template; no HTML is built in PHP. Each section is
   `null` when it has nothing real to show, and the template wraps each
   partial in `{{#section}}`, so empty sections disappear.
 - **Honest by default.** Numbers, learner counts, prices, events, testimonials,
@@ -50,9 +52,16 @@ build. Parent theme: Boost.
 | `version.php` | Version, `requires` (4.5), `supported` `[405, 503]` |
 | `lib.php` | Pre-SCSS (brand colour → `$primary`, font size), extra SCSS (background image, raw SCSS), CSS post-processing that fills `[[setting:...]]` placeholders, font `@font-face` builder, `pluginfile` serving for setting files |
 | `layout/frontpage.php` | The site home layout: primary navigation data plus `frontpage` export |
-| `classes/output/frontpage.php` | **All site home data.** One `export_*()` method per section |
+| `classes/output/frontpage.php` | Puts the site home data together (`export_for_template()`) from the section classes below |
+| `classes/output/frontpage/section.php` | Abstract base of the section classes: the theme settings helpers |
+| `classes/output/frontpage/hero.php` | Hero, slides, headline numbers, course preview, "New" announcement, teachers, call to action |
+| `classes/output/frontpage/catalogue.php` | Course catalogue: subjects, course cards, learner counts, prices |
+| `classes/output/frontpage/highlights.php` | About the site, How it works, Upcoming events |
+| `classes/output/frontpage/community.php` | Faculty, What learners say, Questions and answers |
+| `classes/output/frontpage/footer.php` | Site home footer, contact details, social links (also the inner-page footer) |
 | `classes/output/course_cover.php` | Course covers: uploaded image, or a drawn pattern in the subject's tone with a monogram |
-| `classes/output/dashboard.php` | The Dashboard header data (greeting, stats, course to continue, deadlines, shortcuts) |
+| `classes/output/dashboard.php` | The Dashboard header data (greeting, stats, deadlines, shortcuts) |
+| `classes/output/dashboard/featured_course.php` | The Dashboard's "course to jump back into" card |
 | `classes/output/core_renderer.php` | Logo and favicon from settings, Dashboard header injection in `full_header()`, the inner-page footer (`roshnilite_footer()`), and the colour mode menu for logged-out visitors |
 | `classes/privacy/provider.php` | Null privacy provider |
 | `settings.php`, `settings/*.php` | Admin settings, one file per tab |
@@ -140,6 +149,7 @@ a Moodle checkout.
 ```
 layout/frontpage.php
   └─ new frontpage($PAGE->theme)->export_for_template($OUTPUT)
+       │    uses frontpage\hero, \catalogue, \highlights, \community, \footer
        └─ templates/frontpage.mustache            (context: { frontpage: {...}, output, ... })
             ├─ frontpage/hero        ← hero, slider, search, announcement, preview, teachers, stats
             ├─ frontpage/catalogue   ← catalogue
@@ -158,38 +168,48 @@ Partials are included inside `{{#frontpage}}`, so they can read any key of
 the export, not only their own. The footer uses `search`, `stats` and
 `catalogue.subjects` this way.
 
-**Export keys and their rules** (`classes/output/frontpage.php`):
+**Export keys and their rules.** Classes are in `\theme_roshnilite\output\frontpage`;
+constants live on the class that uses them (for example `hero::STAT_MINIMUMS`).
 
-| Key | Method | `null` / hidden when | Notes |
+| Key | Class::method | `null` / hidden when | Notes |
 |---|---|---|---|
-| `hero` | `export_hero()` | never | Site full name and summary |
-| `slider` | `export_slider()` | `slidercount` < 1, or slide 1 empty | Replaces the default hero text |
-| `search` | inline | never | Action `/course/search.php` |
-| `announcement` | `pick_announcement()` | no course newer than `NEW_DAYS` (30) | Newest "new" course |
-| `preview` | `pick_preview()` | no catalogue | First course of each subject, up to `PREVIEW_COURSES` (4), plus next event |
-| `teachers` | `export_teachers()` | fewer than 2 distinct course contacts | Up to `TEACHER_AVATARS` (4) |
-| `stats` | `export_stats()` | fewer than 2 counts over `STAT_MINIMUMS` | courses 6, categories 3, learners 50 |
-| `catalogue` | `export_catalogue()` | no visible courses | Up to `MAX_SUBJECTS` (6) × `MAX_COURSES` (8); query capped at `CATALOGUE_LIMIT` (60) |
-| `about` | `export_about()` | never | `ABOUT_ITEMS` (4), defaults per field |
-| `steps` | `export_steps()` | `showhowitworks` = 0 | `STEPS` (3) |
-| `events` | `export_events()` | `showevents` = 0 or no future site events | `EVENTS` (3) |
-| `faculty` | `export_faculty()` | `facultycount` < 1 or person 1 empty | Social links must be `http(s)://` |
-| `testimonials` | `export_testimonials()` | no quote set | `TESTIMONIALS` (3) |
-| `faq` | `export_faq()` | `showfaq` = 0 or no questions | Unset field → default; cleared field → skipped |
-| `cta` | `export_cta()` | never | `signupurl` only if self-registration is on and the user isn't logged in |
-| `contact` | `export_contact()` | no address/email/phone | |
-| `social` | `export_social()` | (links empty) | `SOCIAL_LINKS` (4), `http(s)://` only |
-| `footer` | `export_footer()` | never | Also used by the inner-page footer |
-| `showmaincontent` | inline | | `moodlemaincontentinfrontpage`, and always while editing |
+| `hero` | `hero::export_hero()` | never | Site full name and summary |
+| `slider` | `hero::export_slider()` | `slidercount` < 1, or slide 1 empty | Replaces the default hero text |
+| `search` | `frontpage` (inline) | never | Action `/course/search.php` |
+| `announcement` | `hero::pick_announcement()` | no course newer than `catalogue::NEW_DAYS` (30) | Newest "new" course |
+| `preview` | `hero::pick_preview()` | no catalogue | First course of each subject, up to `PREVIEW_COURSES` (4), plus next event |
+| `teachers` | `hero::export_teachers()` | fewer than 2 distinct course contacts | Up to `TEACHER_AVATARS` (4) |
+| `stats` | `hero::export_stats()` | fewer than 2 counts over `STAT_MINIMUMS` | courses 6, categories 3, learners 50 |
+| `cta` | `hero::export_cta()` | never | `signupurl` only if self-registration is on and the user isn't logged in |
+| `catalogue` | `catalogue::export_catalogue()` | no visible courses | Up to `MAX_SUBJECTS` (6) × `MAX_COURSES` (8); query capped at `CATALOGUE_LIMIT` (60) |
+| `about` | `highlights::export_about()` | never | `ABOUT_ITEMS` (4), defaults per field |
+| `steps` | `highlights::export_steps()` | `showhowitworks` = 0 | `STEPS` (3) |
+| `events` | `highlights::export_events()` | `showevents` = 0 or no future site events | `EVENTS` (3) |
+| `faculty` | `community::export_faculty()` | `facultycount` < 1 or person 1 empty | Social links must be `http(s)://` |
+| `testimonials` | `community::export_testimonials()` | no quote set | `TESTIMONIALS` (3) |
+| `faq` | `community::export_faq()` | `showfaq` = 0 or no questions | `QUESTIONS` (4). Unset field → default; cleared field → skipped |
+| `contact` | `footer::export_contact()` | no address/email/phone | |
+| `social` | `footer::export_social()` | (links empty) | `SOCIAL_LINKS` (4), `http(s)://` only |
+| `footer` | `footer::export_footer()` | never | Also used by the inner-page footer (`core_renderer::roshnilite_footer()`) |
+| `showmaincontent` | `frontpage` (inline) | | `moodlemaincontentinfrontpage`, and always while editing |
 
-Course cards (`export_course_card()`): learners shown from
+Course cards (`catalogue::export_course_card()`): learners shown from
 `MIN_LEARNERS_SHOWN` (10); price from enabled `fee` enrolment with a cost, or
 "Free" from an open `self` enrolment without a key (`course_access()`).
 
-**Helpers:** `setting()` (raw string), `link_setting()` (URL or `null`; rejects
-`#`, `javascript:` and relative paths), `format_html()` (admin rich text),
-`file_url()` (setting file URL or `null`), `plain_text()` (HTML → one trimmed line),
-`section_enabled()` (checkbox, defaulting to on when unset).
+**Helpers** (on `frontpage\section`, inherited by every section class):
+`setting()` (raw string), `setting_html()` (formatted setting, or its default
+string when empty), `link_setting()` (URL or `null`; rejects `#`,
+`javascript:` and relative paths), `format_html()` (admin rich text),
+`file_url()` (setting file URL or `null`), `section_enabled()` (checkbox,
+defaulting to on when unset), `initials()`, and the static `plain_text()`
+(HTML → one trimmed line, also used by the Dashboard).
+
+**Keep classes small.** CI runs PHP Mess Detector (advisory): at most 25
+methods and a complexity of 50 per class, 10 per method, and no more than 12
+class dependencies. Put a new section into the section class it belongs with,
+or into a new `section` subclass, rather than growing an existing one past
+those limits.
 
 ## 5. Recipes
 
@@ -199,10 +219,11 @@ Course cards (`export_course_card()`): learners shown from
    following the existing pattern, with `$setting->set_updatedcallback('theme_reset_all_caches')`.
    Give text fields defaults from language strings named `<setting>default`.
 2. **Strings**: add them to `lang/en/theme_roshnilite.php` **in alphabetical order**.
-3. **Data**: add `protected function export_mysection(): ?array` to
-   `classes/output/frontpage.php`. Return `null` when there's nothing real to
-   show. Format admin text with `format_string()` / `format_html()`, never
-   echo raw settings. Add the key to `export_for_template()`.
+3. **Data**: add `public function export_mysection(): ?array` to the section
+   class it belongs with in `classes/output/frontpage/` (or a new class that
+   extends `section`). Return `null` when there's nothing real to show. Format
+   admin text with `format_string()` / `format_html()` / `setting_html()`, never
+   echo raw settings. Add the key to `frontpage::export_for_template()`.
 4. **Template**: create `templates/frontpage/mysection.mustache` with the GPL
    header, a `@template` docblock and an **Example context** that renders every
    branch (see [section 7](#7-templates-rules-that-keep-ci-green)).
@@ -210,15 +231,17 @@ Course cards (`export_course_card()`): learners shown from
    `{{#mysection}} ... {{/mysection}}`.
 6. **Styles**: add a block to `style/styles.css` using `--rl-*` tokens only
    (no hard-coded colours), so dark mode works with no extra rules.
-7. **Tests**: extend `tests/output/frontpage_test.php` (hidden when empty,
-   shown with data), and the Behat feature if visitors interact with it.
+7. **Tests**: extend `tests/output/frontpage_test.php` (hero and catalogue)
+   or `tests/output/frontpage_sections_test.php` (sections set in the theme
+   settings): hidden when empty, shown with data. Keep each test class at 10
+   tests or fewer. Extend the Behat feature if visitors interact with it.
 8. **Version**: bump `version.php` if you added settings or strings.
 
 ### Add a setting to an existing section
 
-Add the field in `settings/*.php`, the strings, then read it in the section's
-`export_*()` method with `$this->setting('name')` (or `link_setting` /
-`file_url`). File settings also need their file area added to the regular
+Add the field in `settings/*.php`, the strings, then read it in the section
+class's `export_*()` method with `$this->setting('name')` (or `setting_html` /
+`link_setting` / `file_url`). File settings also need their file area added to the regular
 expression in `theme_roshnilite_pluginfile()` (`lib.php`).
 
 ### Change section order
@@ -331,7 +354,8 @@ Moodle 4.5, 5.0, 5.1, 5.2 and 5.3, on MariaDB and PostgreSQL:
 | File | Covers |
 |---|---|
 | `tests/lib_test.php` | SCSS callbacks, CSS post-processing, font CSS |
-| `tests/output/frontpage_test.php` | Site home export: sections shown or hidden, thresholds, defaults |
+| `tests/output/frontpage_test.php` | Site home export: defaults, hero, numbers, catalogue and course cards |
+| `tests/output/frontpage_sections_test.php` | How it works, FAQ, events, testimonials, slides and faculty |
 | `tests/output/dashboard_test.php` | Dashboard header export |
 | `tests/behat/frontpage.feature` | Browsing courses by subject and search, How it works and FAQ, navigation on site home and inner pages |
 

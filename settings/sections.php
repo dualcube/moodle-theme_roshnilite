@@ -40,7 +40,7 @@ $setting = new admin_setting_configcheckbox(
 );
 $setting->set_updatedcallback('theme_reset_all_caches');
 $page->add($setting);
-for ($i = 1; $i <= \theme_roshnilite\output\frontpage::STEPS; $i++) {
+for ($i = 1; $i <= \theme_roshnilite\output\frontpage\highlights::STEPS; $i++) {
     $setting = new admin_setting_configtext(
         'theme_roshnilite/steptitle' . $i,
         get_string('steptitle', 'theme_roshnilite', $i),
@@ -80,7 +80,7 @@ $page->add(new admin_setting_heading(
     get_string('testimonialsheading', 'theme_roshnilite'),
     get_string('testimonialsdesc', 'theme_roshnilite')
 ));
-for ($i = 1; $i <= \theme_roshnilite\output\frontpage::TESTIMONIALS; $i++) {
+for ($i = 1; $i <= \theme_roshnilite\output\frontpage\community::TESTIMONIALS; $i++) {
     $setting = new admin_setting_configtextarea(
         'theme_roshnilite/testimonialquote' . $i,
         get_string('testimonialquote', 'theme_roshnilite', $i),
@@ -121,7 +121,7 @@ $setting = new admin_setting_configcheckbox(
 );
 $setting->set_updatedcallback('theme_reset_all_caches');
 $page->add($setting);
-for ($i = 1; $i <= \theme_roshnilite\output\frontpage::QUESTIONS; $i++) {
+for ($i = 1; $i <= \theme_roshnilite\output\frontpage\community::QUESTIONS; $i++) {
     $setting = new admin_setting_configtext(
         'theme_roshnilite/faqquestion' . $i,
         get_string('faqquestion', 'theme_roshnilite', $i),

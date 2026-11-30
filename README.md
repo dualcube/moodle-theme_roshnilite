@@ -29,9 +29,9 @@ One build works on every supported release:
 |---|---|
 | `config.php` | Layouts. Everything except `frontpage` resolves to Boost's layout files, so the login page follows each Moodle release's own design. |
 | `classes/output/core_renderer.php` | Feeds the theme's logo and favicon settings into Boost's navbar and page head. |
-| `classes/output/frontpage.php` | Builds the site home data (hero, features, courses, categories, faculty, contact). No HTML is built in PHP. |
+| `classes/output/frontpage.php`, `classes/output/frontpage/*.php` | Build the site home data: `frontpage` puts together one small class per group of sections (`hero`, `catalogue`, `highlights`, `community`, `footer`), which share the settings helpers in `section`. No HTML is built in PHP. |
 | `templates/frontpage.mustache`, `templates/frontpage/*.mustache` | Site home page and one partial per section. |
-| `classes/output/dashboard.php`, `templates/dashboard.mustache` | The personal header above the Dashboard blocks. |
+| `classes/output/dashboard.php`, `classes/output/dashboard/featured_course.php`, `templates/dashboard.mustache` | The personal header above the Dashboard blocks, and its course-to-continue card. |
 | `templates/core/login_panel.mustache` | The branded left panel of the Moodle 5.3+ split-screen login. |
 | `lib.php` | SCSS callbacks, CSS post-processing for colour/font settings, and file serving for theme settings. |
 | `style/styles.css` | The Roshni Lite design layer: tokens, navbar, site home, dashboard and blocks, login. `[[setting:...]]` placeholders are filled from the theme settings. |

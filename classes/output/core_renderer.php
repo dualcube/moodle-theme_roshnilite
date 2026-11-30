@@ -181,10 +181,10 @@ class core_renderer extends \theme_boost\output\core_renderer {
         if (in_array($this->page->pagelayout, $layouts, true) || during_initial_install()) {
             return '';
         }
-        $frontpage = new frontpage($this->page->theme);
+        $footer = new frontpage\footer($this->page->theme);
         return $this->render_from_template('theme_roshnilite/site_footer', [
-            'footer' => $frontpage->export_footer(),
-            'social' => $frontpage->export_social(),
+            'footer' => $footer->export_footer(),
+            'social' => $footer->export_social(),
         ]);
     }
 }

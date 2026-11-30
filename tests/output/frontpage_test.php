@@ -17,15 +17,19 @@
 namespace theme_roshnilite\output;
 
 /**
- * Tests for the Roshni Lite site home output class.
+ * Tests for the Roshni Lite site home: defaults, the hero and the course catalogue.
  *
  * @package    theme_roshnilite
  * @category   test
  * @copyright  DualCube (https://dualcube.com)
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \theme_roshnilite\output\frontpage
+ * @covers     \theme_roshnilite\output\frontpage\hero
+ * @covers     \theme_roshnilite\output\frontpage\catalogue
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(frontpage::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(frontpage\hero::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(frontpage\catalogue::class)]
 final class frontpage_test extends \advanced_testcase {
     /**
      * Export the site home data as the given user.
@@ -51,7 +55,7 @@ final class frontpage_test extends \advanced_testcase {
         $this->assertNull($data['slider']);
         $this->assertNull($data['faculty']);
         $this->assertNull($data['catalogue'], 'No courses, no catalogue.');
-        $this->assertCount(frontpage::ABOUT_ITEMS, $data['about']['items']);
+        $this->assertCount(frontpage\highlights::ABOUT_ITEMS, $data['about']['items']);
         $this->assertNull($data['about']['items'][0]['image'], 'Without an upload, the feature uses an icon.');
         $this->assertNotEmpty($data['about']['items'][0]['icon']);
         $this->assertSame(get_string('aboutsitename2default', 'theme_roshnilite'), $data['about']['items'][1]['name']);
@@ -92,17 +96,17 @@ final class frontpage_test extends \advanced_testcase {
 
         $this->assertSame([], $this->export()['stats'], 'One course and one category make the site look empty.');
 
-        for ($i = 0; $i < frontpage::STAT_MINIMUMS['courses']; $i++) {
+        for ($i = 0; $i < frontpage\hero::STAT_MINIMUMS['courses']; $i++) {
             $generator->create_course();
         }
-        for ($i = 1; $i < frontpage::STAT_MINIMUMS['categories']; $i++) {
+        for ($i = 1; $i < frontpage\hero::STAT_MINIMUMS['categories']; $i++) {
             $generator->create_category();
         }
         $stats = $this->export()['stats'];
 
         $this->assertCount(2, $stats, 'Learners stay hidden below their minimum.');
-        $this->assertEquals(frontpage::STAT_MINIMUMS['courses'] + 1, $stats[0]['value']);
-        $this->assertEquals(frontpage::STAT_MINIMUMS['categories'], $stats[1]['value']);
+        $this->assertEquals(frontpage\hero::STAT_MINIMUMS['courses'] + 1, $stats[0]['value']);
+        $this->assertEquals(frontpage\hero::STAT_MINIMUMS['categories'], $stats[1]['value']);
     }
 
     /**
@@ -195,7 +199,7 @@ final class frontpage_test extends \advanced_testcase {
         $DB->set_field('course', 'timecreated', time() - 90 * DAYSECS, ['id' => $closed->id]);
         $DB->set_field('enrol', 'status', ENROL_INSTANCE_ENABLED, ['courseid' => $open->id, 'enrol' => 'self']);
         $DB->set_field('enrol', 'customint6', 1, ['courseid' => $open->id, 'enrol' => 'self']);
-        for ($i = 0; $i < frontpage::MIN_LEARNERS_SHOWN; $i++) {
+        for ($i = 0; $i < frontpage\catalogue::MIN_LEARNERS_SHOWN; $i++) {
             $generator->enrol_user($generator->create_user()->id, $open->id, 'student');
         }
         $generator->enrol_user($generator->create_user()->id, $closed->id, 'student');
@@ -205,7 +209,7 @@ final class frontpage_test extends \advanced_testcase {
             $cards[$card['name']] = $card;
         }
 
-        $learners = get_string('learnerscount', 'theme_roshnilite', frontpage::MIN_LEARNERS_SHOWN);
+        $learners = get_string('learnerscount', 'theme_roshnilite', frontpage\catalogue::MIN_LEARNERS_SHOWN);
         $this->assertSame($learners, $cards['Open']['learners']);
         $this->assertSame(get_string('pricefree', 'theme_roshnilite'), $cards['Open']['price']);
         $this->assertNull($cards['Closed']['learners'], 'One learner is not worth showing.');
@@ -232,102 +236,6 @@ final class frontpage_test extends \advanced_testcase {
         $data = $this->export();
         $this->assertTrue($data['showmaincontent']);
         $this->assertTrue($data['hidecorecourselist']);
-    }
-
-    /**
-     * "How it works" and the questions use their defaults, can be switched off, and skip cleared questions.
-     */
-    public function test_steps_and_questions(): void {
-        $this->resetAfterTest();
-        $this->setAdminUser();
-
-        $data = $this->export();
-        $this->assertCount(frontpage::STEPS, $data['steps']['items']);
-        $this->assertSame(get_string('steptitle1default', 'theme_roshnilite'), $data['steps']['items'][0]['title']);
-        $this->assertCount(frontpage::QUESTIONS, $data['faq']['items']);
-        $this->assertSame(get_string('faqquestion1default', 'theme_roshnilite'), $data['faq']['items'][0]['question']);
-
-        set_config('faqquestion2', '', 'theme_roshnilite');
-        set_config('showhowitworks', 0, 'theme_roshnilite');
-        $data = $this->export();
-        $this->assertNull($data['steps']);
-        $this->assertCount(frontpage::QUESTIONS - 1, $data['faq']['items'], 'A cleared question is not shown.');
-
-        set_config('showfaq', 0, 'theme_roshnilite');
-        $this->assertNull($this->export()['faq']);
-    }
-
-    /**
-     * Upcoming events list future site events only, and the section is hidden without any.
-     */
-    public function test_events(): void {
-        $this->resetAfterTest();
-        $this->setAdminUser();
-        $course = $this->getDataGenerator()->create_course();
-
-        $this->assertNull($this->export()['events']);
-
-        $generator = $this->getDataGenerator();
-        $generator->create_event(['name' => 'Open day', 'eventtype' => 'site', 'courseid' => SITEID,
-            'timestart' => time() + DAYSECS, 'location' => 'Main hall']);
-        $generator->create_event(['name' => 'Past day', 'eventtype' => 'site', 'courseid' => SITEID,
-            'timestart' => time() - DAYSECS]);
-        $generator->create_event(['name' => 'Course only', 'eventtype' => 'course', 'courseid' => $course->id,
-            'timestart' => time() + DAYSECS]);
-
-        $events = $this->export()['events'];
-        $this->assertSame(['Open day'], array_column($events['items'], 'name'));
-        $this->assertSame('Main hall', $events['items'][0]['location']);
-    }
-
-    /**
-     * Testimonials appear only once an admin has entered a quote.
-     */
-    public function test_testimonials(): void {
-        $this->resetAfterTest();
-        $this->setAdminUser();
-
-        $this->assertNull($this->export()['testimonials'], 'No made-up quotes by default.');
-
-        set_config('testimonialquote2', 'It changed how I study.', 'theme_roshnilite');
-        set_config('testimonialname2', 'Priya Nair', 'theme_roshnilite');
-        $items = $this->export()['testimonials']['items'];
-
-        $this->assertCount(1, $items);
-        $this->assertSame('It changed how I study.', $items[0]['quote']);
-        $this->assertSame('PN', $items[0]['initials']);
-    }
-
-    /**
-     * Configured slides and faculty members are exported, skipping empty social links.
-     */
-    public function test_slider_and_faculty(): void {
-        $this->resetAfterTest();
-        $this->setAdminUser();
-        set_config('slidercount', 2, 'theme_roshnilite');
-        set_config('slidertext1', '<h2>Welcome</h2>', 'theme_roshnilite');
-        set_config('sliderbuttontext1', 'Start', 'theme_roshnilite');
-        set_config('sliderurl1', 'https://example.com', 'theme_roshnilite');
-        set_config('facultycount', 1, 'theme_roshnilite');
-        set_config('facultyname1', 'Jane Doe', 'theme_roshnilite');
-        set_config('facultyfburl1', 'https://facebook.com/jane', 'theme_roshnilite');
-        set_config('facultytwitterurl1', 'javascript:void(0);', 'theme_roshnilite');
-        set_config('socialicon1', 'https://example.com/us', 'theme_roshnilite');
-        set_config('socialicon2', '#', 'theme_roshnilite');
-        set_config('phone', '+1 555 0100', 'theme_roshnilite');
-
-        $data = $this->export();
-
-        $this->assertCount(2, $data['slider']['slides']);
-        $this->assertSame('Start', $data['slider']['slides'][0]['buttontext']);
-        $this->assertNull($data['slider']['slides'][1]['buttontext']);
-        $this->assertSame('Jane Doe', $data['faculty']['members'][0]['name']);
-        $this->assertSame('JD', $data['faculty']['members'][0]['initials']);
-        $this->assertNull($data['faculty']['members'][0]['image'], 'No photo uploaded, so the initials avatar is used.');
-        $this->assertTrue($data['slider']['multiple'], 'Two slides show the indicators.');
-        $this->assertCount(1, $data['faculty']['members'][0]['links'], 'Placeholder links are skipped.');
-        $this->assertSame(['https://example.com/us'], array_column($data['social']['links'], 'url'));
-        $this->assertCount(1, $data['contact']['items'], 'Only contact details that are set are shown.');
     }
 
     /**

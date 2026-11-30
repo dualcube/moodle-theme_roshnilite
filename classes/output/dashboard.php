@@ -94,7 +94,7 @@ class dashboard implements renderable, templatable {
             'actions' => $this->export_actions(),
             // One course to pick up. The full list and the deadlines are the
             // Course overview and Timeline blocks' job, so they are not repeated here.
-            'featured' => $this->export_featured($courses, $progress),
+            'featured' => (new dashboard\featured_course($this->user))->export($courses, $progress),
             'hascourses' => !empty($courses),
             'browseurl' => (new url('/course/index.php'))->out(false),
         ];
@@ -159,48 +159,5 @@ class dashboard implements renderable, templatable {
             $action['url'] = $action['url']->out(false);
             return $action;
         }, $actions);
-    }
-
-    /**
-     * The course to jump back into: the most recently accessed one, or else the first enrolment.
-     *
-     * @param array $courses The user's enrolled courses, keyed by id.
-     * @param array $progress Completion percentage (or null) per course id.
-     * @return array|null
-     */
-    protected function export_featured(array $courses, array $progress): ?array {
-        if (!$courses) {
-            return null;
-        }
-        $course = reset($courses);
-        foreach (course_get_recent_courses($this->user->id, 1) as $recent) {
-            $course = $courses[$recent->id] ?? $course;
-        }
-
-        $context = \context_course::instance($course->id);
-        $category = \core_course_category::get($course->category, IGNORE_MISSING);
-        $percentage = $progress[$course->id] ?? null;
-        $name = format_string($course->fullname, true, ['context' => $context, 'escape' => false]);
-        return course_cover::export($course, $name) + [
-            'name' => $name,
-            'summary' => $this->summary($course, $context),
-            'category' => $category ? $category->get_formatted_name(['escape' => false]) : '',
-            'url' => (new url('/course/view.php', ['id' => $course->id]))->out(false),
-            'hasprogress' => $percentage !== null,
-            'progress' => $percentage === null ? 0 : (int) floor($percentage),
-        ];
-    }
-
-    /**
-     * A short plain-text course summary.
-     *
-     * @param \stdClass $course
-     * @param \context_course $context
-     * @return string
-     */
-    protected function summary(\stdClass $course, \context_course $context): string {
-        $summary = file_rewrite_pluginfile_urls($course->summary ?? '', 'pluginfile.php', $context->id, 'course', 'summary', null);
-        $summary = format_text($summary, $course->summaryformat ?? FORMAT_HTML, ['context' => $context]);
-        return frontpage::plain_text($summary, 140);
     }
 }
