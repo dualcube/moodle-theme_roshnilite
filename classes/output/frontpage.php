@@ -460,30 +460,11 @@ class frontpage implements renderable, templatable {
             if (empty($bysubject[$id]) || count($subjects) >= self::MAX_SUBJECTS) {
                 continue;
             }
-            $category = core_course_category::get($id, IGNORE_MISSING);
-            if (!$category) {
-                continue;
+            $subject = $this->export_subject((int) $id, $bysubject[$id], $learners, $access);
+            if ($subject) {
+                $subject['active'] = !$subjects;
+                $subjects[] = $subject;
             }
-            $total = $category->get_courses_count();
-            $cards = [];
-            foreach (array_slice($bysubject[$id], 0, self::MAX_COURSES) as $course) {
-                $cards[] = $this->export_course_card($course, $learners[$course->id] ?? 0, $access[$course->id] ?? null);
-            }
-            $description = format_text(
-                $category->description ?? '',
-                $category->descriptionformat ?? FORMAT_HTML,
-                ['context' => $category->get_context()]
-            );
-            $subjects[] = [
-                'id' => (int) $id,
-                'active' => !$subjects,
-                'name' => $category->get_formatted_name(['escape' => false]),
-                'tone' => course_cover::tone((int) $id),
-                'description' => self::plain_text($description, 180),
-                'coursecount' => $this->course_count($total),
-                'url' => (new url('/course/index.php', ['categoryid' => $id]))->out(false),
-                'courses' => $cards,
-            ];
         }
         if (!$subjects) {
             return null;
@@ -497,6 +478,41 @@ class frontpage implements renderable, templatable {
             'subjects' => $subjects,
             'hastabs' => count($subjects) > 1,
             'allcoursesurl' => (new url('/course/index.php'))->out(false),
+        ];
+    }
+
+    /**
+     * One subject of the catalogue: a course category with its course cards.
+     *
+     * @param int $id The category id.
+     * @param \core_course_list_element[] $courses The category's visible courses, in order.
+     * @param int[] $learners Learner count per course id.
+     * @param string[] $access Price or "Free" per course id.
+     * @return array|null Null when the category no longer exists.
+     */
+    protected function export_subject(int $id, array $courses, array $learners, array $access): ?array {
+        $category = core_course_category::get($id, IGNORE_MISSING);
+        if (!$category) {
+            return null;
+        }
+        $cards = [];
+        foreach (array_slice($courses, 0, self::MAX_COURSES) as $course) {
+            $cards[] = $this->export_course_card($course, $learners[$course->id] ?? 0, $access[$course->id] ?? null);
+        }
+        $description = format_text(
+            $category->description ?? '',
+            $category->descriptionformat ?? FORMAT_HTML,
+            ['context' => $category->get_context()]
+        );
+        return [
+            'id' => $id,
+            'active' => false,
+            'name' => $category->get_formatted_name(['escape' => false]),
+            'tone' => course_cover::tone($id),
+            'description' => self::plain_text($description, 180),
+            'coursecount' => $this->course_count($category->get_courses_count()),
+            'url' => (new url('/course/index.php', ['categoryid' => $id]))->out(false),
+            'courses' => $cards,
         ];
     }
 
